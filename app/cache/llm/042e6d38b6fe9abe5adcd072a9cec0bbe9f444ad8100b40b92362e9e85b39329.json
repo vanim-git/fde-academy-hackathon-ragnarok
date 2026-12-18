@@ -1,0 +1,1 @@
+{"out": "{\"sql\":\"SELECT COUNT(*) AS waiting_for_manager FROM claims WHERE status = 'referred';\",\"explain\":\"Counts claims whose status is 'referred', i.e., waiting for a Claims Manager\"}"}

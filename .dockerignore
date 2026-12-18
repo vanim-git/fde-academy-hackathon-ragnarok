@@ -5,3 +5,5 @@ venv
 .venv
 screenshots
 hackathon
+app/cache/fastembed
+answers.jsonl

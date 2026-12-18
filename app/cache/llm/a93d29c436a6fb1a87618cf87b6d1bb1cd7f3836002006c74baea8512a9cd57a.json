@@ -1,0 +1,1 @@
+{"out": "{\"working\":\"Sources S2 and S12 apply; S12 is in force and overrides the base limit in S2\",\"answer\":\"The policy limits towing to ₹2,500 per claim for losses outside a metro city. Pune is not a metro city, so the maximum reimbursement is ₹2,500.\",\"value\":\"2500\",\"source_ids\":[\"S12\",\"S2\"],\"not_found\":false}"}
