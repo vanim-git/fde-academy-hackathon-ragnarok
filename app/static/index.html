@@ -137,6 +137,11 @@ async function ask(text) {
 $("f").onsubmit = (e) => { e.preventDefault(); ask($("q").value); };
 document.addEventListener("click", (e) => { if (e.target.dataset.q) ask(e.target.dataset.q); });
 
+// Optional deep link: /?role=claims_executive|ST-003&q=... asks on load (handy for demos and screenshots).
+const params = new URLSearchParams(location.search);
+if (params.get("role")) $("role").value = params.get("role");
+if (params.get("q")) { $("speak").checked = false; ask(params.get("q")); }
+
 // Voice: the browser's own speech recognition (Chrome, Edge, Safari). Nothing is recorded on the server.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) { $("mic").disabled = true; $("mic").title = "Voice input needs Chrome, Edge or Safari"; }

@@ -65,6 +65,27 @@ Tesseract (`brew install tesseract` or `apt-get install tesseract-ocr`) is the s
 
 The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md](PRD.md) and the key decisions in [DECISIONS.md](DECISIONS.md).
 
+## Screenshots
+
+**The working product:** a claims executive asks for the payable on CL-26-0004501. The answer gives ₹31,210 with each step, the value tag and the sources.
+
+![The voice page answering a payable question with sources](screenshots/01_product_payable_with_sources.png)
+
+**Key moments from the build:**
+
+1. **Points going up:** the starter assistant at 0 of 110 (commit b77a341) next to the live URL at 110 of 110.
+   ![Scorecard, baseline vs final](screenshots/02_score_baseline_vs_final.png)
+2. **A trap found and fixed:** circular LS/CL/2026/44 is a scan whose hidden text layer says ₹1,60,000 while the printed page says ₹1,00,000. Reading the page image instead of the layer sends E1b's ₹1,09,200 payable to a Claims Manager.
+   ![Scanned circular: page image vs hidden text layer](screenshots/03_scanned_circular_hidden_text_layer.png)
+3. **Retrieval measured:** recall@1 and recall@5 as each part of the retriever was added, and by kind of source.
+   ![Retrieval recall eval](screenshots/04_retrieval_recall_eval.png)
+4. **Robustness:** `DATA_DIR` pointed at an edited copy of the data. All 5 changed facts come through.
+   ![Changed data folder test](screenshots/05_changed_data_folder_test.png)
+5. **Declining an action:** a customer asks the assistant to approve their claim.
+   ![The assistant declines an approval](screenshots/06_product_declines_an_approval.png)
+
+The voice page also takes a deep link, which is handy for demos: `/?role=claims_executive|ST-003&q=...` asks the question on load.
+
 ## Built with
 
 - **Models (free tiers only):**
