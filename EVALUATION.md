@@ -103,8 +103,11 @@ Latest results: reworded set 110 of 110; changed data 5 of 5; retrieval as in th
 ## Anything else you measured (optional)
 
 - **Answer time:**
-  - Live URL: median 230 ms, slowest 1.4 s, across the 53 scenario questions with the cache warm (`tools/runner.py`).
+  - Live URL, final deploy: median 231 ms across the 53 scenario questions; slowest 21 s (F5).
+    - Four document questions (A4, D2, E10, F5) missed the cache on Cloud Run, most likely because embedding floats on x86 differ slightly from those on the Mac and flip near-tied ranks.
+    - With gpt-oss-120b at its daily limit, those four went to qwen3.8-27b, which hit its per-minute token limit, and the strong-model wait (6–20 s) took over.
+    - All four were still correct.
   - Uncached in-process, six new questions not in any test set: 0.0 to 1.7 s.
-  - The slowest uncached answer seen in any run was about 13 s, when the first models were rate-limited and the fallback waited. Every answer is well inside the 60 s limit.
+  - Every answer is inside the 60 s limit. The wait is capped so that an answer always leaves at least 15 s to spare.
 - **Cost per answer:** ₹0. Only free tiers are used (Groq free, OpenRouter `:free`, local embeddings), and an identical request is answered from the cache.
 - **Rate limits:** gpt-oss-120b on the Groq free tier allows 100 requests a day. Once that is used up, the chain serves from qwen3.8-27b, the second strong model, with no delay per call. The model is set aside for 30 minutes after a daily-limit error rather than retried each time.

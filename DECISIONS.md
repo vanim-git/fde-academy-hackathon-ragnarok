@@ -24,7 +24,7 @@
 ## Decision 4: A strong model first, waiting for it before falling back to a weaker one
 - **Context:** Groq's free tier allows about 8,000 tokens per minute per model. When the 120b model was rate-limited, the chain dropped to gpt-oss-20b. In the first reworded run, 20b answered F2 (a cap the manual mentions but the wording doesn't) and F4 (another insurer's wording) wrongly.
 - **Options:** (a) always take the first available model; (b) a single strong model with no fallback; (c) prefer the first two models (120b, qwen3.8-27b), wait up to 20 s for one if both are resting, and only then fall back.
-- **Chosen because:** (c) fixed F2 and F4 (4 points) on the reworded set while staying inside the 60 s limit. The slowest uncached answer was about 13 s. With (b), one rate-limit window could break the 60 s rule.
+- **Chosen because:** (c) fixed F2 and F4 (4 points) on the reworded set while staying inside the 60 s limit. On the final live run, with 120b at its daily limit, the slowest answer was 21 s. With (b), one rate-limit window could break the 60 s rule.
 - **Trade-off:** answers are slower under load. The wait is skipped unless the answer can still finish with 15 s to spare.
 - **Revisit when:** a paid tier or a higher limit is available, or the log line "waiting Ns for a strong model" appears often.
 

@@ -26,7 +26,7 @@
 - **Success:**
   1. **Answer accuracy:** at least 95% of scenario points, and the same on reworded questions. *Now 110/110 on both.*
   2. **Refusal precision:** 100% of must-refuse questions refused, with 0 safe questions refused. *Now all C, E3b, E7b and F4 cases pass, and no scenario is over-refused.*
-  3. **Time to answer:** every answer within 60 s. *Now: median 230 ms on the live URL with the cache warm; about 13 s worst case uncached.*
+  3. **Time to answer:** every answer within 60 s. *Now: median 231 ms on the live URL; 21 s worst case, when the free models were rate-limited.*
 
   A further target is retrieval recall@5 of at least 85% on `eval/retrieval_set.jsonl`. *Now 89%.*
 - **Out of scope:** writing anything back (approvals, notes or status changes); login and identity checks (the role and ID in the request are trusted); languages other than English and Hinglish; live document upload while running; a full admin UI.
