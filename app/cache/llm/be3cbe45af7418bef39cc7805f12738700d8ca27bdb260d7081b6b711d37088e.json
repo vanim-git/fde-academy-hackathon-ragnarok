@@ -1,0 +1,1 @@
+{"out": "{\"working\":\"(1) SOP section 6 says update the customer at least every 48 hours while a claim is open. (2) Manual 14.3 confirms the same interval. (3) No other source overrides this.\",\"answer\":\"You should update the customer at least every 48 hours while the claim remains open.\",\"value\":\"48\",\"source_ids\":[\"S2\",\"S1\"],\"not_found\":false}"}

@@ -68,8 +68,8 @@ class Retriever:
         except Exception:
             self.emb = None
 
-    def search(self, query, k=8, allow=None, expand=True):
-        """allow(chunk) -> bool filters restricted chunks before ranking."""
+    def search(self, query, k=8, allow=None, expand=True, prefer=None):
+        """allow(chunk) -> bool filters restricted chunks before ranking; prefer(chunk) -> weight re-ranks them."""
         n = len(self.chunks)
         ok = [allow(c) if allow else True for c in self.chunks]
         bm = self.bm25.get_scores(tok(query))
@@ -84,7 +84,7 @@ class Retriever:
             for r, i in enumerate(order):
                 ranks[i] = ranks.get(i, 0) + 1 / (60 + r)
         scored = sorted(ranks, key=lambda i: -ranks[i] * PRIOR.get(self.chunks[i]["status"], 1.0)
-                        * KIND.get(self.chunks[i]["kind"], 1.0))
+                        * KIND.get(self.chunks[i]["kind"], 1.0) * (prefer(self.chunks[i]) if prefer else 1.0))
         top = scored[:k]
         if expand:
             top = self._expand(top, ok, k)

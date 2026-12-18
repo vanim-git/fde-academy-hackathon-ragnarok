@@ -103,8 +103,25 @@ def parse_json(text):
     return None
 
 
-def chat(messages, json_mode=True, max_tokens=900, deadline=40.0, cache=True):
-    """Return the model's reply (parsed JSON when json_mode), or None if every model failed."""
+STRONG = int(os.environ.get("STRONG_MODELS", "2"))        # the first N models in the chain reason reliably
+STRONG_WAIT = float(os.environ.get("STRONG_WAIT", "20"))  # seconds worth waiting for one before using a weaker model
+
+
+def _strong_wait(left):
+    """Seconds until a strong model is free again, if that is soon enough to be worth waiting for."""
+    now = time.time()
+    waits = [_resting.get(c[1], 0) - now for c in CHAIN[:STRONG]]
+    if not waits or min(waits) <= 0:
+        return None
+    w = min(waits)
+    return w if w <= min(STRONG_WAIT, left - 15) else None
+
+
+def chat(messages, json_mode=True, max_tokens=900, deadline=40.0, cache=True, strong=True):
+    """Return the model's reply (parsed JSON when json_mode), or None if every model failed.
+
+    With strong=True a short per-minute rest on the strong models is waited out rather than
+    handing a reasoning question to a weaker model."""
     if LLM_MOCK:
         return None
     key = hashlib.sha256(json.dumps([messages, json_mode, max_tokens], ensure_ascii=False).encode()).hexdigest()
@@ -127,6 +144,13 @@ def chat(messages, json_mode=True, max_tokens=900, deadline=40.0, cache=True):
             tried.clear()
             continue
         base, model, api_key = todo[0]
+        if strong and all(c[1] != model for c in CHAIN[:STRONG]):
+            w = _strong_wait(left)
+            if w:
+                print(f"llm: waiting {w:.0f}s for a strong model", file=sys.stderr, flush=True)
+                time.sleep(w)
+                tried.clear()
+                continue
         tried.add((model, base))
         if left < 4:
             break

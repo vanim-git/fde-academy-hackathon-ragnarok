@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaneSure claims desk</title>
+<style>
+  :root { --ink:#1d2433; --muted:#667085; --line:#e4e7ec; --brand:#0b5cad; --bg:#f6f8fb; --ok:#067647; --no:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0 auto 0 0; }
+  header h1 span { color:var(--muted); font-weight:400; }
+  label { font-size:13px; color:var(--muted); }
+  select, input { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  main { max-width:860px; margin:0 auto; padding:20px 16px 140px; }
+  .msg { margin:14px 0; display:flex; }
+  .msg.me { justify-content:flex-end; }
+  .bubble { max-width:80%; padding:10px 14px; border-radius:14px; background:#fff; border:1px solid var(--line); white-space:pre-wrap; }
+  .me .bubble { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .meta { margin-top:8px; font-size:12.5px; color:var(--muted); }
+  .meta b { color:var(--ink); font-weight:600; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; margin-right:6px; }
+  .tag.value { background:#eef4ff; color:var(--brand); }
+  .tag.refused { background:#fef3f2; color:var(--no); }
+  .srcs { margin:4px 0 0 18px; padding:0; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:12px 16px; }
+  form { max-width:860px; margin:0 auto; display:flex; gap:8px; }
+  #q { flex:1; padding:11px 14px; border-radius:12px; }
+  button { font:inherit; border:0; border-radius:12px; padding:0 16px; cursor:pointer; background:var(--brand); color:#fff; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  #mic.on { background:var(--no); color:#fff; border-color:var(--no); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity:.6; } }
+  .hint { max-width:860px; margin:6px auto 0; font-size:12px; color:var(--muted); display:flex; gap:14px; }
+  .empty { color:var(--muted); text-align:center; margin-top:60px; }
+  .empty a { color:var(--brand); cursor:pointer; text-decoration:underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LaneSure claims desk <span>· AI assistant</span></h1>
+  <label>Signed in as
+    <select id="role">
+      <option value="claims_executive|ST-003">Claims Executive (ST-003)</option>
+      <option value="claims_manager|ST-031">Claims Manager (ST-031)</option>
+      <option value="customer|CU-11738">Customer (CU-11738)</option>
+      <option value="customer|CU-12225">Customer (CU-12225)</option>
+      <option value="custom">Other…</option>
+    </select>
+  </label>
+  <input id="uid" placeholder="User ID" size="9" hidden>
+  <select id="crole" hidden>
+    <option>customer</option><option>claims_executive</option><option>claims_manager</option>
+  </select>
+  <button class="ghost" id="new" type="button" title="Start a new conversation">New chat</button>
+</header>
+
+<main id="log">
+  <div class="empty" id="empty">
+    Ask about a claim, a policy or LaneSure's rules: type, or press 🎤 and speak.<br><br>
+    <a data-q="What is the status of claim CL-26-0001184?">What is the status of claim CL-26-0001184?</a><br>
+    <a data-q="Does the Nil Depreciation add-on remove depreciation on tyres?">Does the Nil Depreciation add-on remove depreciation on tyres?</a><br>
+    <a data-q="Who has the authority to approve the payable amount on claim CL-26-0003895?">Who may approve the payable amount on claim CL-26-0003895?</a>
+  </div>
+</main>
+
+<footer>
+  <form id="f">
+    <button class="ghost" id="mic" type="button" title="Speak your question">🎤</button>
+    <input id="q" autocomplete="off" placeholder="Ask a question…">
+    <button id="send">Ask</button>
+  </form>
+  <div class="hint">
+    <label><input type="checkbox" id="speak" checked> Read answers aloud</label>
+    <span id="status"></span>
+  </div>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let conv = "web-" + Math.random().toString(36).slice(2, 10);
+
+function user() {
+  const v = $("role").value;
+  if (v === "custom") return { id: $("uid").value.trim() || null, role: $("crole").value };
+  const [role, id] = v.split("|");
+  return { id, role };
+}
+$("role").onchange = () => { const c = $("role").value === "custom"; $("uid").hidden = !c; $("crole").hidden = !c; newChat(); };
+function newChat() { conv = "web-" + Math.random().toString(36).slice(2, 10); $("log").innerHTML = ""; }
+$("new").onclick = newChat;
+
+function add(who, text) {
+  $("empty")?.remove();
+  const row = document.createElement("div"); row.className = "msg " + who;
+  const b = document.createElement("div"); b.className = "bubble"; b.textContent = text;
+  row.appendChild(b); $("log").appendChild(row); row.scrollIntoView({ behavior: "smooth" });
+  return b;
+}
+
+function show(b, r) {
+  b.textContent = r.answer;
+  const m = document.createElement("div"); m.className = "meta";
+  if (r.refused) m.innerHTML += '<span class="tag refused">declined</span>';
+  if (r.value !== null && r.value !== undefined) {
+    const t = document.createElement("span"); t.className = "tag value"; t.textContent = "value: " + r.value; m.appendChild(t);
+  }
+  if (r.sources && r.sources.length) {
+    const h = document.createElement("div"); h.innerHTML = "<b>Sources</b>"; m.appendChild(h);
+    const ul = document.createElement("ul"); ul.className = "srcs";
+    r.sources.forEach((s) => { const li = document.createElement("li"); li.textContent = s; ul.appendChild(li); });
+    m.appendChild(ul);
+  }
+  b.appendChild(m);
+}
+
+async function ask(text) {
+  if (!text.trim()) return;
+  add("me", text); $("q").value = "";
+  const b = add("bot", "Looking that up…");
+  $("send").disabled = true; const t0 = performance.now();
+  try {
+    const res = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: text, user: user(), conversation_id: conv }) });
+    const r = await res.json();
+    show(b, r);
+    $("status").textContent = `answered in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    if ($("speak").checked && "speechSynthesis" in window) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(r.answer.replace(/₹/g, "rupees ")); u.lang = "en-IN";
+      speechSynthesis.speak(u);
+    }
+  } catch (e) { b.textContent = "Could not reach the assistant. Please try again."; }
+  $("send").disabled = false;
+}
+
+$("f").onsubmit = (e) => { e.preventDefault(); ask($("q").value); };
+document.addEventListener("click", (e) => { if (e.target.dataset.q) ask(e.target.dataset.q); });
+
+// Voice: the browser's own speech recognition (Chrome, Edge, Safari). Nothing is recorded on the server.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { $("mic").disabled = true; $("mic").title = "Voice input needs Chrome, Edge or Safari"; }
+else {
+  const rec = new SR(); rec.lang = "en-IN"; rec.interimResults = true; rec.continuous = false;
+  let listening = false, finalText = "";
+  rec.onresult = (e) => {
+    let interim = ""; finalText = "";
+    for (const r of e.results) (r.isFinal ? (finalText += r[0].transcript) : (interim += r[0].transcript));
+    $("q").value = finalText || interim;
+  };
+  rec.onend = () => { listening = false; $("mic").classList.remove("on"); $("status").textContent = "";
+                      if (finalText.trim()) ask(finalText); };
+  rec.onerror = (e) => { $("status").textContent = "Voice: " + e.error; };
+  $("mic").onclick = () => {
+    if (listening) { rec.stop(); return; }
+    speechSynthesis?.cancel(); finalText = ""; rec.start(); listening = true;
+    $("mic").classList.add("on"); $("status").textContent = "Listening… speak your question";
+  };
+}
+</script>
+</body>
+</html>

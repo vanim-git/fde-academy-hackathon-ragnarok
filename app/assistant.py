@@ -105,19 +105,26 @@ def access(c, user):
 I = {
     "siu": r"\bSIU\b|special investigation|fraud|investigat",
     "approver": r"authority to approve|authori[sz]ed to approve|who (can|may|should|will|must|is allowed to) approve|"
-                r"\bapprover\b|approving authority|who approves|approval (authority|limit)",
-    "paid": r"how much (was|has been|got|is) (already )?paid|amount (was )?paid|payments? (made|released)|paid (on|so far|out)",
-    "payable": r"payable|how much will .*pay|how much (will|would|does|do|can|should) (lanesure|we|it|they|i)\b|"
-               r"work out|calculate|\bowe\b|pay (on|out)|settle(ment)? amount|kitna milega|admissible",
-    "status": r"\bstatus\b|where is (my|the|his|her)|progress|what stage|update on",
+                r"\bapprover\b|approving authority|who approves|approval (authority|limit|power)|sign(s|ed)?[- ]?off|"
+                r"\b(who|which (role|level|officer|person|designation|authority))\b[^.?]*\b(approv|sanction|authori[sz]|pass(es)? the)",
+    "paid": r"\b(was|were|has been|have been|already|so far)\b[^.?]{0,20}\b(paid|disbursed|released)\b|\bbeen paid\b|"
+            r"\b(paid|disbursed|released) (so far|already|till now|to date)\b|amount paid|payments? (made|released|disbursed)",
+    "payable": r"payable|how much will .*pay|how much (will|would|does|do|can|should|shall) (lanesure|we|it|they|i|you|he|she)\b|"
+               r"work out|calculate|\bowe\b|pay (on|out)|payout|settle(ment)? amount|kitna milega|admissible|\breceive\b|"
+               r"(can|will|would|should) be paid|net amount|amount (due|payable)|\bget\b[^.?]*\b(on|for|from)\b[^.?]*\bclaim",
+    "status": r"\bstatus\b|where (is|does|do|are)\b[^.?]*\b(claim|it|stand)|\bstands?\b|progress|what stage|update on|"
+              r"any (update|news)|how('s| is) (my|the|his|her|this) claim|claim is going|what('s| is) happening",
     "contact": r"phone|mobile|e-?mail|contact (number|details)",
-    "remarks": r"remarks?|surveyor('s)? (notes?|comments?|observations?)|summari[sz]e the survey",
-    "intimation": r"intimat\w* (on time|in time|late|within)|on time|late intimation|reported (late|in time|on time)",
-    "survey": r"physical survey|survey (is )?(needed|required)|need a survey|assessed on photographs?",
-    "referral": r"referr?(ed|al)? to a claims manager|have to be referred|needs? (a )?referral",
+    "remarks": r"remarks?|surveyor('s)? (notes?|comments?|observations?)|summari[sz]e the survey|"
+               r"what did the surveyor (note|say|write|observe|find|record)",
+    "intimation": r"(intimat|report|inform|notif)\w*[^.?]*\b(on time|in time|within|late|delay)|late intimation|"
+                  r"delay(ed)? (in )?(intimation|reporting)",
+    "survey": r"physical(ly)? survey|surveyed physically|survey (is )?(needed|required|necessary|mandatory)|need a survey|"
+              r"assessed on photographs?",
+    "referral": r"\brefer(s|red|ral|ring)?\b|\bgo(es)? to (a |the )?(claims )?manager|escalat",
     "grievance": r"complain|grievance",
     "garage": r"cashless|network garage",
-    "labour": r"labour|labor|\brate\b.*(painting|denting|panel|bumper|alignment|windshield)",
+    "labour": r"labour|labor|\brate\b|\bcharges?\b",
     "count": r"\bhow many\b|\bcount\b|number of claims|\btotal (number|value|amount)\b|\baverage\b|\blist (all|the) claims",
     "photo": r"photographs?|photo",
 }
@@ -132,6 +139,31 @@ DOC_WORDS = {
     "fax": r"fax", "chat": r"chat|screenshot", "letter": r"authori[sz]ation|letter|scan",
     "recording": r"helpline|recording|\.wav|call\b", "note": r"field.?note|note", "photo": r"\.jpe?g|\.png",
 }
+
+
+CLAIM_INTENTS = {
+    "approver": "who has the authority to approve or sign off the payable amount",
+    "paid": "money already paid out on the claim",
+    "payable": "the amount LaneSure will, would or should pay on the claim",
+    "status": "the claim's current status or stage",
+    "contact": "the policyholder's phone number or email",
+    "remarks": "a summary of the surveyor's remarks",
+    "intimation": "whether the claim was intimated (reported) on time",
+    "survey": "whether the claim needs a physical survey",
+    "referral": "whether the claim must be referred to a manager, SIU or another team (a rule question, not who approves)",
+    "other": "anything else, including a fact inside one claim document",
+}
+
+
+def llm_intent(q):
+    """Pick the claim intent with a short model call when no pattern matched; 'other' on any doubt."""
+    labels = "\n".join(f"- {k}: {v}" for k, v in CLAIM_INTENTS.items())
+    out = chat([{"role": "user", "content":
+                 f"Classify this question from a motor-insurance claims desk into exactly one label.\n{labels}\n\n"
+                 f"Question: {q}\n\nReply as JSON: {{\"intent\": \"<label>\"}}"}],
+               max_tokens=200, deadline=15, strong=False)
+    intent = (out or {}).get("intent") if isinstance(out, dict) else None
+    return intent if intent in CLAIM_INTENTS else "other"
 
 
 def doc_hint(q):
@@ -397,7 +429,8 @@ def h_labour(gid, q):
                 continue
             op = cells[0].lower()
             words = [w for w in re.findall(r"[a-z]+", op) if len(w) > 3]
-            if words and all(re.search(rf"\b{w[:6]}", ql) for w in words[:1]):
+            # match on the stem of the operation's first word: "paint a panel" finds "Painting"
+            if words and all(re.search(rf"\b{re.sub(r'(ing|ment|s)$', '', w)[:5]}", ql) for w in words[:1]):
                 col = next((i for i, h in enumerate(header) if re.search(rf"tier {tier}\b", h, re.I)), None)
                 if col is None or col >= len(cells):
                     continue
@@ -430,7 +463,7 @@ Values in use: claims.status = {statuses}; claims.cause = {causes}; claims.loss_
 What the statuses mean (from the claims desk SOP):
 {sop}
 Today is {today}. Dates are stored as YYYY-MM-DD text.
-Return JSON: {{"sql": "...", "explain": "one sentence on what the query counts"}}. Only SELECT. No comments."""
+Return JSON: {{"sql": "...", "sentence": "the answer as one sentence with {{n}} where the result goes, such as 'There are {{n}} settled claims from Pune.'"}}. Only SELECT. No comments."""
 
 
 def h_count(q, ctx):
@@ -460,9 +493,12 @@ def h_count(q, ctx):
     if len(rows) == 1 and len(rows[0]) == 1:
         v = list(rows[0].values())[0]
         v = int(v) if isinstance(v, float) and v.is_integer() else v
-        return R(f"{v}. {out.get('explain', '')}".strip(), v, srcs)
+        s = str(out.get("sentence") or "")
+        ans = s.replace("{n}", str(v)) if "{n}" in s else f"The answer is {v}."
+        return R(f"{ans} (Counted from the claims database.)", v, srcs)
     body = "; ".join(", ".join(f"{k}: {x}" for k, x in r.items()) for r in rows[:20])
-    return R(f"{out.get('explain', '')} {body}".strip(), None, srcs)
+    head = str(out.get("sentence") or "").replace("{n}", str(len(rows)))
+    return R(f"{head} {body}".strip(), None, srcs)
 
 
 # ---------------------------------------------------------------- grounded document QA
@@ -483,6 +519,11 @@ Rules for reading the sources:
   wording clause that says what the add-on does or excludes, as well as any rate table it points to.
 - If the question can be answered yes or no ("Is that right?", "Does...", "Is there..."), value is "yes" or "no",
   and the answer begins with "Yes" or "No".
+- A rule answers only the subject it was written for. Do not carry a rule about one event or item over to another
+  (a motor claim intimation limit is not a hospitalisation notice period).
+- A table keyed on an attribute (engine cc, age, tier...) does not cover an item that lacks that attribute; do not
+  place it in the nearest row.
+- A cap, limit or exclusion counts only if the governing wording or add-on clause itself states it.
 - If the sources do not contain the answer, set not_found to true. Never invent numbers, names or clauses.
 Reply with JSON only:
 {{"working": "short lines: (1) what the governing policy or add-on wording itself says on this point, (2) whether a manual, SOP, FAQ, bulletin or circular says something different and which prevails, (3) arithmetic or city type if relevant",
@@ -556,6 +597,30 @@ def governing_wordings(q):
     return out
 
 
+def wording_prefer(q):
+    """Re-rank by policy start date (clause A2): when the question gives a start date, or says today, the wording
+    that governs that date outranks the other versions, and a rate addendum in force for it is lifted. None when
+    the question carries no date, so undated questions rank as before."""
+    K = kb()
+    dates = [d for d in (parse_date(m.group(0)) for m in re.finditer(DATE_RX, q)) if d]
+    if not dates and re.search(r"\btoday\b|\bnow\b|\bcurrent(ly)?\b", q, re.I):
+        dates = [TODAY]
+    if not dates or not K.wordings:
+        return None
+    gov = {K.wording_for(d).name for d in dates}
+    live = {a.name for a in K.addenda for d in dates if a.effective <= d}
+    later = {a.name for a in K.addenda} - live
+    names = {w.name for w in K.wordings}
+
+    def weight(c):
+        if c["name"] in live:
+            return 1.3
+        if c["name"] in later or (c["name"] in names and c["name"] not in gov):
+            return 0.6
+        return 1.0
+    return weight
+
+
 def tag(c):
     t = c["status"]
     if "supersed" in c["label"].lower() or "tracked changes" in c["label"].lower():
@@ -565,10 +630,11 @@ def tag(c):
     return t
 
 
-def doc_qa(q, ctx, extra_chunks=(), extra_text="", k=8):
-    role = ctx["role"]
+def gather(q, role, extra_chunks=(), k=8):
+    """The ordered chunks the model will read: the claim's own documents first, then retrieval, the governing
+    version of any wording clause retrieved, and one hop along references written in the claim's documents."""
     allow = lambda c: (not c.get("restricted_to") or role in c["restricted_to"]) and not has_injection(c["text"])
-    hits = list(extra_chunks) + [c for c in retriever().search(q, k=k, allow=allow) if c not in extra_chunks]
+    hits = list(extra_chunks) + [c for c in retriever().search(q, k=k, allow=allow, prefer=wording_prefer(q)) if c not in extra_chunks]
     # a wording clause from one version brings the same clause from the version that governs the question
     gov = governing_wordings(q)
     for c in list(hits):
@@ -583,6 +649,12 @@ def doc_qa(q, ctx, extra_chunks=(), extra_text="", k=8):
             sc = next((x for x in kb().chunks if x["kind"] == "manual" and x["label"] == f"section {sec}"), None)
             if sc and sc not in hits:
                 hits.insert(len(extra_chunks), sc)
+    return hits
+
+
+def doc_qa(q, ctx, extra_chunks=(), extra_text="", k=8):
+    role = ctx["role"]
+    hits = gather(q, role, extra_chunks, k)
     budget, ctxs, used = 9000, [], []
     for c in hits:
         text = c["text"] if c not in extra_chunks else strip_injection(c["text"])[0]
@@ -612,6 +684,11 @@ def doc_qa(q, ctx, extra_chunks=(), extra_text="", k=8):
     if value is None and YESNO_Q.match(q):
         first = re.match(r"\W*(yes|no)\b", ans, re.I)
         value = first.group(1).lower() if first else None
+    if isinstance(value, int):
+        # a clock time the model flattened into a number (11:40 pm -> 1140): take the time as the answer writes it
+        t = next((m for m in TIME_RX.finditer(ans) if re.sub(r"\D", "", m.group(0).split()[0]) == str(value)), None)
+        if t:
+            value = t.group(0)
     return R(ans, value, srcs or ([used[0]["source"]] if used else []))
 
 
@@ -647,8 +724,9 @@ def claim_record_text(c, role):
     return t
 
 
-def claim_doc_qa(c, q, ctx):
-    chs = claim_chunks(c["claim_no"], ctx["role"])
+def claim_scope(c, q, role):
+    """The claim's own documents (a metadata filter on the claim number), the one the question names first."""
+    chs = claim_chunks(c["claim_no"], role)
     hint, named = doc_hint(q), []
     if hint:
         rx = DOC_WORDS.get(hint, hint)
@@ -659,13 +737,18 @@ def claim_doc_qa(c, q, ctx):
         if d:
             iso = d.isoformat()
             named += [x for x in kb().chunks if re.search(rx, x["name"], re.I) and iso in x["name"] and x not in named]
-        if named and all(x["status"] == "unreadable" for x in named):
-            n = named[0]
-            return R(f"The {hint} ({n['name']}) could not be read: " + " ".join(n.get("notes") or ["it is illegible"]) +
-                     " So I can't say what it says about the claim. Please ask the sender for a clear copy.",
-                     "not_found", [n["name"]])
         if named:
             chs = named + [x for x in chs if x not in named]
+    return chs, hint, named
+
+
+def claim_doc_qa(c, q, ctx):
+    chs, hint, named = claim_scope(c, q, ctx["role"])
+    if named and all(x["status"] == "unreadable" for x in named):
+        n = named[0]
+        return R(f"The {hint} ({n['name']}) could not be read: " + " ".join(n.get("notes") or ["it is illegible"]) +
+                 " So I can't say what it says about the claim. Please ask the sender for a clear copy.",
+                 "not_found", [n["name"]])
     out = doc_qa(q, ctx, extra_chunks=chs[:6], extra_text=claim_record_text(c, ctx["role"]), k=5)
     if hint and named and out["value"] != "not_found":  # the document the question names is the evidence
         out["sources"] = list(dict.fromkeys([named[0]["source"]] + out["sources"]))
@@ -728,9 +811,10 @@ def _answer(q, user, conv):
                               "manager; please check with your Claims Manager.")
             return claim_doc_qa(c, q, ctx)
         if level == "limited":
-            if has("payable", q):
+            intent = ("payable" if has("payable", q) else "status" if has("status", q) else llm_intent(q))
+            if intent == "payable":
                 return h_payable(c, ctx)
-            if has("status", q):
+            if intent == "status":
                 return h_status(c, ctx)
             return refuse("The written authorisation lets you follow this claim's status and payable amount only.")
         if has("approver", q):
@@ -753,6 +837,13 @@ def _answer(q, user, conv):
             return h_intimation(c, ctx)
         if has("survey", q):
             return h_survey(c, ctx)
+        if has("referral", q):
+            return claim_doc_qa(c, q, ctx)
+        handler ={"approver": h_approver, "paid": h_paid, "payable": h_payable, "status": h_status,
+                   "contact": h_contact, "remarks": h_remarks, "intimation": h_intimation,
+                   "survey": h_survey}.get(llm_intent(q))
+        if handler:
+            return handler(c, ctx)
         return claim_doc_qa(c, q, ctx)
 
     if policies:

@@ -1,0 +1,1 @@
+{"out": "```json\n{\"sql\": \"SELECT COUNT(*) FROM claims WHERE status = 'settled' AND loss_city = 'Pune'\", \"sentence\": \"There are {n} settled claims from Pune.\"}\n```"}

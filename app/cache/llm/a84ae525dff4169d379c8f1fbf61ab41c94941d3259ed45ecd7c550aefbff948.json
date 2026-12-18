@@ -1,0 +1,1 @@
+{"out": "{\"sql\":\"SELECT COUNT(*) AS count FROM claims WHERE loss_city='Pune' AND status='settled';\",\"sentence\":\"There are {n} settled claims from Pune.\"}"}

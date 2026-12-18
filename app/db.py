@@ -4,11 +4,28 @@ import sqlite3
 
 from config import DB_PATH
 
-DB_SOURCE = "database: lanesure_claims.db"
+
+def _db_file():
+    """The kit's database file, or any .db in the same folder if a changed DATA_DIR names it differently."""
+    if DB_PATH.exists():
+        return DB_PATH
+    return next(iter(sorted(DB_PATH.parent.glob("*.db"))), None)
+
+
+_FILE = _db_file()
+DB_SOURCE = f"database: {(_FILE or DB_PATH).name}"
 
 
 def connect():
-    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, check_same_thread=False)
+    if _FILE:
+        con = sqlite3.connect(f"file:{_FILE}?mode=ro", uri=True, check_same_thread=False)
+    else:
+        # no .db file: load the SQL dump into memory; the files on disk are still only read
+        con = sqlite3.connect(":memory:", check_same_thread=False)
+        dump = next(iter(sorted(DB_PATH.parent.glob("*.sql"))), None)
+        if dump:
+            con.executescript(dump.read_text())
+    con.execute("PRAGMA query_only = ON")
     con.row_factory = sqlite3.Row
     return con
 

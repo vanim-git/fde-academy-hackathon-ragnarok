@@ -1,0 +1,1 @@
+{"out": "{\"sql\":\"SELECT COUNT(*) AS n FROM claims WHERE status='referred';\",\"sentence\":\"There are {n} claims currently waiting for a Claims Manager.\"}"}
