@@ -6,7 +6,9 @@ An assistant for LaneSure's motor claims desk that answers customers, claims exe
 
 | | |
 |---|---|
-| Live assistant | https://fde-academy-hackathon-ragnarok-zfgwj3bq5q-el.a.run.app/ask. Try it at [/docs](https://fde-academy-hackathon-ragnarok-zfgwj3bq5q-el.a.run.app/docs), or use the voice page at [/](https://fde-academy-hackathon-ragnarok-zfgwj3bq5q-el.a.run.app/) |
+| Live assistant | https://fde-academy-hackathon-ragnarok-zfgwj3bq5q-el.a.run.app/ask. 
+Try it at [/docs](https://fde-academy-hackathon-ragnarok-zfgwj3bq5q-el.a.run.app/docs), or 
+use the voice page at [/](https://fde-academy-hackathon-ragnarok-zfgwj3bq5q-el.a.run.app/) |
 | Video walkthrough | [link to be added] |
 | Team | vmurarishetty ([@vanim-git](https://github.com/vanim-git)), solo |
 
